@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Connect the API to the site: type a 6-digit code, or paste the authenticator setup key once for automatic login.
+set -euo pipefail
+ENV=/etc/__APP__.env
+API=http://127.0.0.1:$(sed -n 's/^PORT=//p' "$ENV")
+call() { curl -sS -m 150 -H @<(printf 'x-api-key: %s' "$(sed -n 's/^API_KEY=//p' "$ENV")") -H 'content-type: application/json' "$@"; echo; }
+read -rp 'Authenticator code (6 digits) or setup key: ' input
+input=${input//[[:space:]]/}
+if [[ $input =~ ^[0-9]{6}$ ]]; then
+  call -X POST "$API/session/verify" -d "{\"code\":\"$input\"}"
+elif [[ $input =~ ^[A-Za-z2-7]{16,}=*$ || $input =~ ^otpauth://totp/.*secret= ]]; then
+  KEY=$input python3 - "$ENV" <<'PY'
+import os,sys
+path=sys.argv[1]; lines=[l for l in open(path).read().splitlines() if not l.startswith('SITE_TOTP_SECRET=')]
+lines.append('SITE_TOTP_SECRET='+os.environ['KEY'])
+fd=os.open(path+'.tmp',os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+with os.fdopen(fd,'w') as f: f.write('\n'.join(lines)+'\n')
+os.replace(path+'.tmp',path)
+PY
+  systemctl restart __APP__
+  for _ in {1..20}; do curl -sf -m 2 "$API/health" >/dev/null && break; sleep 1; done
+  call -X POST "$API/session/connect"
+else
+  echo 'That is neither a 6-digit code nor a setup key. Nothing was changed.'; exit 1
+fi

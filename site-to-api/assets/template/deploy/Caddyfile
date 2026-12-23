@@ -1,0 +1,15 @@
+# Public HTTPS entrance. Replace the hostname, then install as /etc/caddy/Caddyfile.
+api.example.com {
+	encode zstd gzip
+	header -X-Powered-By
+
+	# Signing in to the site is done on the server only (__APP__-login).
+	@internal path /session/*
+	respond @internal 404
+
+	request_body {
+		max_size 100KB
+	}
+	# Slow sites can need more than a minute, so no response timeout here.
+	reverse_proxy 127.0.0.1:__PORT__
+}

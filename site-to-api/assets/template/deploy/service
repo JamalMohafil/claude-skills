@@ -1,0 +1,23 @@
+[Unit]
+Description=__APP__ (NestJS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__APP__
+Group=__APP__
+WorkingDirectory=/opt/__APP__
+EnvironmentFile=/etc/__APP__.env
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+RestartSec=5
+StateDirectory=__APP__
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
